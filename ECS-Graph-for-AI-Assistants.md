@@ -1,0 +1,46 @@
+## For AI coding assistants
+An assistant answering "who uses this component?" with grep reads every file that mentions it. It still misses what goes through factories and query classes, and it never learns the order systems run in. The commands answer the same question for a fraction of the tokens. Measured on a 2000-file production project:
+
+| What the assistant reads | Tokens |
+| --- | --- |
+| `who-reads` or `lifecycle` of an event | ~350–400 |
+| `path` between two systems | ~110 |
+| `query` about a topic (`cart commit`): the connected piece of the graph | ~1 950 |
+| `flow` of a request (`CommitCartRequest`): every system after it, with its frame | ~1 850 |
+| `diff --ref` across one commit | ~250 |
+| The same question by grep, then reading the 8 files that mention the event | ~5 900 |
+| `GRAPH_REPORT.md`, once, for an overview | ~3 900 |
+| Any answer, at most | ~2 000 (the budget) |
+| `graph.json` | ~1 400 000 — never let an assistant read it; it is for programs |
+
+`install` tells the project's assistant so. Run it once from the Unity project root (or pass `-r`):
+```bash
+dotnet Library/PackageCache/com.bogenbai.entitas-flux*/Tools~/entitas-graph.dll install
+```
+It writes a short block into `CLAUDE.md` in the repository root: the nearest folder above the Unity project that holds `.git`, because that is where assistants run, or the Unity root when there is none. When the project has an `AGENTS.md` there, the block goes into it too; a `CLAUDE.md` that pulls `AGENTS.md` in with `@AGENTS.md` is left alone, so the block is not loaded twice. `--target <file>` (repeatable) writes to other files instead, `.github/copilot-instructions.md` for example.
+
+Next to it, in the repository root, `install` writes two short commands, and the block names them instead of the tool's path:
+```bash
+./entitas-graph who-reads <Component>        # macOS, Linux, Git Bash
+.\entitas-graph.cmd who-reads <Component>    # Windows cmd or PowerShell
+```
+Each finds `entitas-graph.dll` when it runs: under `Library/PackageCache` or `Packages` for a UPM install, whatever hash the package folder has this time, else in `Assets/Entitas/Entitas/Tools~`. It points the tool at the Unity root through `ENTITAS_GRAPH_ROOT`, so there is no `-r` to type, and an explicit `-r` still wins. Updating the package, or moving between a manual and a UPM install, needs no new `install`. The Windows one is a `.cmd`, not a `.ps1`: PowerShell refuses unsigned scripts by default. Commit both, so the team gets them; `install` rewrites only files it wrote itself and stops when a file of that name is someone else's. The block sits between `<!-- entitas-graph:begin -->` and `<!-- entitas-graph:end -->`: running `install` again replaces it and leaves the rest of the file as it was, line endings included. Run it again after updating the package: the block lists the commands, and `build` says when the block or a wrapper was written by another version. `install` also adds `entitas-graph-out/` to the repository's `.gitignore` unless a line there already covers it (`--no-gitignore` skips that). `entitas-graph uninstall` takes the block out again, deletes a file that held nothing else, and removes the two commands.
+
+With the Unity project in `src/cat-caffeine` and a manual install, the block reads:
+```md
+<!-- entitas-graph:begin -->
+## ECS data flow
+This is an Entitas project. To find who creates, reads, filters, removes or destroys a component, what a feature
+runs and in what order, or how data gets from one system to another, run entitas-graph from this file's folder instead of searching the code:
+
+    ./entitas-graph who-reads <Component>        (Windows cmd or PowerShell: .\entitas-graph.cmd; --help lists every command and option)
+
+Commands: who-creates, who-reads, lifecycle <Component>; systems-of <Feature>; path <A> <B>;
+explain <Name>; query "<words>" (the connected subgraph around the matching nodes);
+flow <Request|System> (what happens after it: the systems it reaches, each in which frame);
+diff --commit <sha> (what one commit changed); diff --ref <branch> (changes since a branch, for reviewing it);
+report (= `src/cat-caffeine/entitas-graph-out/GRAPH_REPORT.md`, an overview worth reading once).
+Each answer is capped at ~2000 tokens. Never read graph.json: ~1.4 M tokens on a 2000-file project, it is for programs.
+Before changing code, open the files an answer names: links marked * and frames are inferred, and DI, scenes and prefabs are not in the graph.
+<!-- entitas-graph:end -->
+```
