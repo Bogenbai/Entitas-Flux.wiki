@@ -26,6 +26,12 @@ Next to it, in the repository root, `install` writes two short commands, and the
 ```
 Each finds `entitas-graph.dll` when it runs: under `Library/PackageCache` or `Packages` for a UPM install, whatever hash the package folder has this time, else in `Assets/Entitas/Entitas/Tools~`. It points the tool at the Unity root through `ENTITAS_GRAPH_ROOT`, so there is no `-r` to type, and an explicit `-r` still wins. Updating the package, or moving between a manual and a UPM install, needs no new `install`. The Windows one is a `.cmd`, not a `.ps1`: PowerShell refuses unsigned scripts by default. Commit both, so the team gets them; `install` rewrites only files it wrote itself and stops when a file of that name is someone else's. The block sits between `<!-- entitas-graph:begin -->` and `<!-- entitas-graph:end -->`: running `install` again replaces it and leaves the rest of the file as it was, line endings included. Run it again after updating the package: the block lists the commands, and `build` says when the block or a wrapper was written by another version. `install` also adds `entitas-graph-out/` to the repository's `.gitignore` unless a line there already covers it (`--no-gitignore` skips that). `entitas-graph uninstall` takes the block out again, deletes a file that held nothing else, and removes the two commands.
 
+For Claude Code, `install` also adds a hook to the project's `.claude/settings.json`, next to any hooks the project already has:
+```json
+{ "matcher": "Read|Grep|Glob|Bash", "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/entitas-graph --claude-hook" }] }
+```
+Before each read, search or shell command, Claude Code hands the call to `./entitas-graph --claude-hook`. That is plain `sh`, with no dotnet start and no jq. It stops any call that would read `graph.json` or `graph.html` (a `Read`, a `cat`, a `Grep` in `entitas-graph-out`) and tells Claude what to ask the graph instead. `GRAPH_REPORT.md` and the tool's own commands pass. The block asks the same thing in words; the hook is what holds when an assistant forgets. Commit `.claude/settings.json` so the whole team gets it. `install --no-claude-hook` leaves the file alone, and `uninstall` takes only this entry out. Other assistants, such as Codex, have no hook of this kind and get the block alone.
+
 With the Unity project in `src/cat-caffeine` and a manual install, the block reads:
 ```md
 <!-- entitas-graph:begin -->
