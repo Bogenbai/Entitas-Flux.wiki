@@ -49,14 +49,14 @@ Before each read, search or shell command, Claude Code hands the call to `./enti
 ### Subagents without a shell: the MCP server
 A Claude Code subagent whose `tools:` leaves out Bash cannot run `./entitas-graph`, and searches the code by hand instead. `install` also registers the graph as an MCP server in the project's `.mcp.json`, next to the project's own servers:
 ```json
-{ "mcpServers": { "entitas-graph": { "type": "stdio", "command": "sh",
-  "args": ["-c", "root=$(git rev-parse --show-toplevel 2>/dev/null) || root=.; exec \"$root/entitas-graph\" mcp"] } } }
+{ "mcpServers": { "entitas-graph": { "type": "stdio", "command": "git",
+  "args": ["-c", "alias.entitas-graph=!sh ./entitas-graph mcp", "entitas-graph"] } } }
 ```
 Give such an agent the server's tools, and only them:
 ```yaml
 tools: Read, Grep, Glob, mcp__entitas-graph__*
 ```
-It then has `who_creates`, `who_reads`, `lifecycle`, `systems_of`, `explain`, `path`, `query`, `flow`, `report` and `diff`. They answer what the commands print, word for word and under the same cap, and the server keeps the graph in memory between calls. Claude Code asks once to approve the server. It starts the server from whatever folder Claude Code was started in, which is why the command asks git where the repository is. `install --no-mcp` leaves `.mcp.json` alone. The server's command needs `sh` and `git`, and has not been tried on Windows. Any other assistant that speaks MCP can use the same server: `./entitas-graph mcp` on stdio.
+It then has `who_creates`, `who_reads`, `lifecycle`, `systems_of`, `explain`, `path`, `query`, `flow`, `report` and `diff`. They answer what the commands print, word for word and under the same cap, and the server keeps the graph in memory between calls. Claude Code asks once to approve the server. The entry is the same on macOS, Linux and Windows: git runs a `!` alias in its own sh (on Windows, the one Git for Windows ships) from the top of the repository, whatever folder Claude Code was started in. `install` also pins the wrappers' line endings in `.gitattributes`, since sh stops at a carriage return. `install --no-mcp` leaves `.mcp.json` alone. Any other assistant that speaks MCP can use the same server: `./entitas-graph mcp` on stdio.
 
 With the Unity project in `src/cat-caffeine` and a manual install, the block reads:
 ```md
